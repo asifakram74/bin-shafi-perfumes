@@ -1,0 +1,2 @@
+#!/bin/sh
+exec php "/e/Work/Apps/Bin_Shafi_Perfumes/tools/wp-cli.phar" "$@"

@@ -1,0 +1,37 @@
+{
+    "zevaro": {
+        "name": "Zevaro",
+        "family": "Fresh, Marine & Woody",
+        "top": "Citrus, Fresh Marine Notes",
+        "heart": "Rosemary, Sea Notes",
+        "base": "Musk, Dry Woods"
+    },
+    "velora": {
+        "name": "Velora",
+        "family": "Fruity, Floral & Sweet",
+        "top": "Purple Passion Fruit",
+        "heart": "Peony",
+        "base": "Vanilla Orchid"
+    },
+    "silver-edge": {
+        "name": "Silver Edge",
+        "family": "Fresh, Aromatic & Woody",
+        "top": "Fresh Sage",
+        "heart": "Crisp Geranium",
+        "base": "Sensual Woods, Tonka Bean"
+    },
+    "black-monarch": {
+        "name": "Black Monarch",
+        "family": "Warm, Sweet & Woody",
+        "top": "Green Cardamom",
+        "heart": "Toffee Accord",
+        "base": "Amber Woods"
+    },
+    "noble-empire": {
+        "name": "Noble Empire",
+        "family": "Amber, Woody & Spicy",
+        "top": "Bergamot, Pink Pepper, Davana",
+        "heart": "Oud, White Amber, Rosemary",
+        "base": "Leather, Musk, Vetiver"
+    }
+}

@@ -1,0 +1,10 @@
+BIN SHAFI Perfumes - theme files
+
+Requires: WordPress, WooCommerce, and the Divi theme (your own licence; not included here).
+
+1. Install and activate Divi.
+2. Appearance > Themes > Add New > Upload: binshafi-divi-child.zip, then activate it.
+3. Unzip binshafi-mu-plugins.zip into wp-content/ so the .php files sit in wp-content/mu-plugins/.
+
+These files are the theme design and store features. Page content, products, menus,
+settings and images live in the website database and media library and are not included.

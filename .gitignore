@@ -1,0 +1,24 @@
+# Secrets and local config - never commit
+LOCAL-CREDENTIALS.txt
+.mcp.json
+.env
+*.env
+wp-config*.php
+tools/wp-config*
+tools/*.backup-*
+
+# Database dumps and local backups
+*.sql
+*.sql.gz
+backups/
+
+# Downloaded binaries
+tools/wp-cli.phar
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+
+# Paid / third-party theme (Divi licence) - do not publish
+theme/Divi/
+*.zip

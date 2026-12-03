@@ -1,0 +1,3 @@
+- [Perfume store project](perfume-store-project.md) — WP+Woo+Divi+MCP luxury perfume site: scope, status, open decisions
+- [Local dev environment](local-dev-environment.md) — XAMPP 8.2 at C:\xampp8.2, other projects in htdocs, no WP-CLI
+- [Perfume store ground rules](perfume-store-ground-rules.md) — no overwrites, no exposed secrets, no fake payments, keep memory updated
