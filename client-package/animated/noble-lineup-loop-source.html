@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Lineup loop</title>
+<style>html,body{margin:0;background:#000}canvas{width:100%;height:auto;display:block}#s{color:#ccc;font:14px sans-serif;padding:6px}</style>
+</head><body>
+<canvas id="c" width="1536" height="1024"></canvas>
+<div id="s">loading</div>
+<script>
+const W = 1536, H = 1024, LOOP = 10, FPS = 30, N = LOOP * FPS;
+const cv = document.getElementById('c'), cx = cv.getContext('2d');
+const img = new Image(); img.src = '../../branding/photos/3.webp';
+const off = document.createElement('canvas'); off.width = W; off.height = H; const ox2 = off.getContext('2d');
+
+// seeded random
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const TAU = Math.PI * 2;
+
+// cap sparkle points (source pixel coords) and timing in the loop
+const caps = [[222, 372, .12], [500, 380, .32], [765, 384, .52], [1025, 380, .72], [1292, 376, .90],
+              [768, 46, .62], [1040, 718, .22]];
+
+// smoke emitters: gaps between bottles and outer edges
+const emit = [70, 362, 632, 895, 1158, 1470];
+const smoke = [];
+for (const ex of emit) for (let i = 0; i < 14; i++)
+  smoke.push({x: ex + (rnd() - .5) * 30, y: 860 + rnd() * 30, p: rnd(), k: 1,
+              sway: 20 + rnd() * 35, sp: rnd() * TAU, rise: 260 + rnd() * 180,
+              r0: 14 + rnd() * 12, r1: 60 + rnd() * 70, a: .07 + rnd() * .06});
+const motes = [];
+for (let i = 0; i < 90; i++)
+  motes.push({x: rnd() * W, y: rnd() * H, p: rnd(), k: 1 + Math.floor(rnd() * 2),
+              dx: (rnd() - .5) * 60, dy: -30 - rnd() * 90, r: .8 + rnd() * 1.8, a: .35 + rnd() * .5});
+
+function circDist(a, b) { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); }
+
+function draw(t) {
+  // camera: slow breathing push and drift, returns exactly at t=1
+  const s = 1.025 + .03 * Math.sin(Math.PI * t) ** 2;
+  const ox = 9 * Math.sin(TAU * t), oy = -6 * Math.sin(Math.PI * t) ** 2;
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.globalCompositeOperation = 'source-over';
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
+  cx.setTransform(s, 0, 0, s, W / 2 * (1 - s) + ox, H * .45 * (1 - s) + oy);
+  cx.drawImage(img, 0, 0, W, H);
+
+  // smoke (screen, warm grey), particles in world space so they move with the camera
+  cx.globalCompositeOperation = 'screen';
+  for (const m of smoke) {
+    const u = (t * m.k + m.p) % 1;
+    const x = m.x + Math.sin(u * 3.2 + m.sp) * m.sway * u + u * 25;
+    const y = m.y - u * m.rise;
+    const r = m.r0 + (m.r1 - m.r0) * u;
+    const a = Math.sin(Math.PI * u) ** 1.5 * m.a;
+    const g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(215,185,150,${a})`); g.addColorStop(1, 'rgba(215,185,150,0)');
+    cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // copper light sweep across the gold (colour-dodge keeps blacks black)
+  const su = (t - .18) / .5;
+  if (su > 0 && su < 1) {
+    const e = su * su * (3 - 2 * su);
+    const bx = -500 + e * (W + 1000);
+    // brighten the photo's own pixels inside a soft diagonal band: gold glints, black stays black
+    const cam = cx.getTransform();
+    ox2.setTransform(1, 0, 0, 1, 0, 0); ox2.globalCompositeOperation = 'source-over'; ox2.clearRect(0, 0, W, H);
+    ox2.setTransform(cam); ox2.drawImage(img, 0, 0, W, H);
+    ox2.globalCompositeOperation = 'destination-in';
+    ox2.translate(bx, H / 2); ox2.rotate(.38);
+    const g = ox2.createLinearGradient(-190, 0, 190, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ox2.fillStyle = g; ox2.fillRect(-190, -1400, 380, 2800);
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.sin(Math.PI * su) * .6;
+    cx.drawImage(off, 0, 0); cx.restore();
+  }
+
+  // sparkles on crystal caps and crown
+  cx.globalCompositeOperation = 'screen';
+  for (const [x, y, c] of caps) {
+    const d = circDist(t, c), I = Math.exp(-(d * d) / (2 * .022 * .022));
+    if (I < .01) continue;
+    const L = 62 * I, rot = t * 1.5;
+    const g = cx.createRadialGradient(x, y, 0, x, y, 30 * I + 2);
+    g.addColorStop(0, `rgba(255,250,235,${.9 * I})`); g.addColorStop(1, 'rgba(255,240,210,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 30 * I + 2, 0, TAU); cx.fill();
+    cx.save(); cx.translate(x, y); cx.rotate(rot);
+    for (let j = 0; j < 4; j++) {
+      cx.rotate(Math.PI / 2);
+      const lg = cx.createLinearGradient(0, 0, L * (j % 2 ? .6 : 1), 0);
+      lg.addColorStop(0, `rgba(255,255,245,${I})`); lg.addColorStop(1, 'rgba(255,255,245,0)');
+      cx.fillStyle = lg; cx.beginPath(); cx.moveTo(0, -2); cx.lineTo(L * (j % 2 ? .6 : 1), 0); cx.lineTo(0, 2); cx.fill();
+    }
+    cx.restore();
+  }
+
+  // dust motes in screen space (slight parallax)
+  cx.setTransform(1, 0, 0, 1, ox * 1.6, 0);
+  for (const m of motes) {
+    const u = (t * m.k + m.p) % 1;
+    const a = Math.sin(Math.PI * u) * m.a * (.75 + .25 * Math.sin(TAU * (u * 3 + m.p)));
+    const x = m.x + m.dx * u, y = m.y + m.dy * u;
+    const g = cx.createRadialGradient(x, y, 0, x, y, m.r * 3);
+    g.addColorStop(0, `rgba(255,220,160,${a})`); g.addColorStop(1, 'rgba(255,220,160,0)');
+    cx.fillStyle = g; cx.fillRect(x - m.r * 3, y - m.r * 3, m.r * 6, m.r * 6);
+  }
+
+  // vignette
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.globalCompositeOperation = 'source-over';
+  const v = cx.createRadialGradient(W / 2, H * .48, H * .35, W / 2, H * .48, W * .72);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  cx.fillStyle = v; cx.fillRect(0, 0, W, H);
+}
+
+// preview loop
+let preview = true;
+function tick(ms) { if (preview) { draw((ms / 1000 / LOOP) % 1); requestAnimationFrame(tick); } }
+img.onload = () => { document.getElementById('s').textContent = 'ready'; requestAnimationFrame(tick); };
+
+// deterministic-ish recording: one frame per 1/FPS s, exact N frames
+async function record(mime, name, bps) {
+  preview = false;
+  const stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+  const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: bps});
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  draw(0); rec.start();
+  const t0 = performance.now();
+  for (let f = 0; f < N; f++) {
+    draw(f / N); track.requestFrame();
+    const wait = t0 + (f + 1) * 1000 / FPS - performance.now();
+    await new Promise(r => setTimeout(r, Math.max(0, wait)));
+  }
+  rec.stop(); await done;
+  const blob = new Blob(chunks, {type: mime});
+  const res = await fetch('/save?name=' + name, {method: 'POST', body: blob});
+  preview = true; requestAnimationFrame(tick);
+  return (await res.text()) + ' in ' + ((performance.now() - t0) / 1000).toFixed(2) + 's';
+}
+async function poster() {
+  preview = false; draw(0);
+  const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9));
+  const res = await fetch('/save?name=noble-lineup-loop-poster.jpg', {method: 'POST', body: b});
+  preview = true; requestAnimationFrame(tick); return res.text();
+}
+async function still(t, name) {
+  preview = false; draw(t);
+  const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85));
+  const res = await fetch('/save?name=' + name, {method: 'POST', body: b});
+  preview = true; requestAnimationFrame(tick); return res.text();
+}
+</script>
+</body></html>

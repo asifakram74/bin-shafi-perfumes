@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Noble Empire loop</title>
+<style>html,body{margin:0;background:#000}canvas{width:100%;height:auto;display:block}#s{color:#ccc;font:14px sans-serif;padding:6px}</style>
+</head><body>
+<canvas id="c"></canvas>
+<div id="s">loading</div>
+<script>
+// One page, three Noble Empire scenes: ?scene=box | garden | candle
+// All coordinates are in the source photo's own pixels.
+const SCENES = {
+  box: {src: '../../branding/web/client/noble-empire-box-ingredients.webp', iw: 1122, ih: 1402, W: 960, H: 1200, focusY: .5,
+    caps: [[338, 345, .12], [468, 372, .5], [392, 566, .7], [742, 418, .88]],
+    lights: [[90, 570, 42, 1], [60, 400, 70, .45], [950, 300, 140, .35]],
+    spill: [400, 470, 300],
+    wisps: [[230, 520], [255, 560], [190, 540]], mist: null},
+  garden: {src: '../../branding/web/client/noble-empire-garden-lantern.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .55,
+    caps: [[432, 372, .15], [505, 392, .55], [486, 552, .82]],
+    lights: [[677, 255, 70, 1], [557, 232, 38, .7], [797, 220, 40, .7]],
+    spill: [560, 520, 260], wisps: [], mist: [860, 140]},
+  candle: {src: '../../branding/web/client/noble-empire-candlelight.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .5,
+    caps: [[445, 360, .15], [578, 366, .5], [482, 570, .8]],
+    lights: [[112, 262, 34, 1], [283, 92, 32, 1], [652, 48, 40, 1], [880, 26, 28, .8], [14, 595, 24, .8], [12, 930, 20, .6]],
+    spill: [480, 470, 280],
+    wisps: [], mist: [980, 120]},
+  'black-monarch': {src: '../../branding/web/client/black-monarch-rose-velvet.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .45,
+    caps: [[420, 300, .15], [577, 305, .5], [465, 520, .82]],
+    lights: [[600, 60, 170, .45]], spill: [470, 420, 280], wisps: [], mist: [900, 160]},
+  'silver-edge': {src: '../../branding/web/client/silver-edge-silver-tray.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .4,
+    caps: [[470, 270, .15], [565, 300, .5], [398, 457, .82]],
+    lights: [], spill: null, wisps: [], mist: [120, 380], mote: '225,235,245', smk: '235,242,248'},
+  'velora': {src: '../../branding/web/client/velora-peony-silk.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .45,
+    caps: [[400, 280, .15], [512, 300, .5], [477, 491, .82]],
+    lights: [[880, 0, 220, .25]], spill: null, wisps: [], mist: null, mote: '255,228,220'},
+  'zevaro': {src: '../../branding/web/client/zevaro-desert-oud.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .5,
+    caps: [[420, 345, .15], [532, 365, .5], [470, 557, .82]],
+    lights: [[800, 20, 200, .4]], spill: [470, 470, 260], wisps: [], mist: [930, 160], smk: '230,195,140'},
+  'velora-petals': {src: '../../branding/web/client/velora-marble-sunlight-clean.jpg', iw: 928, ih: 1152, W: 928, H: 1152, focusY: .45,
+    caps: [[452, 215, .2], [565, 240, .58], [470, 470, .86]],
+    lights: [[820, 230, 200, .35]], spill: null, wisps: [], mist: null, mote: '255,235,215', petals: 20},
+};
+const SCN = new URLSearchParams(location.search).get('scene') || 'box', SC = SCENES[SCN];
+const MOTE = SC.mote || '255,214,140', SMK = SC.smk || '215,200,180';
+const W = SC.W, H = SC.H, K = W / SC.iw, LOOP = 10, FPS = 30, N = LOOP * FPS;
+const cv = document.getElementById('c'); cv.width = W; cv.height = H; const cx = cv.getContext('2d');
+const img = new Image(); img.src = SC.src;
+const off = document.createElement('canvas'); off.width = W; off.height = H; const ox2 = off.getContext('2d');
+
+let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+const TAU = Math.PI * 2;
+const caps = SC.caps, lights = SC.lights;
+const smoke = [];
+if (SC.mist) for (let i = 0; i < 46; i++)
+  smoke.push({x: rnd() * SC.iw, y: SC.mist[0] + rnd() * SC.mist[1], p: rnd(), k: 1,
+              sway: 12 + rnd() * 20, sp: rnd() * TAU, rise: 40 + rnd() * 70, drift: 60 + rnd() * 80,
+              r0: 40 + rnd() * 30, r1: 110 + rnd() * 90, a: .05 + rnd() * .05});
+for (const [wx, wy] of SC.wisps) for (let i = 0; i < 26; i++)
+  smoke.push({x: wx + (rnd() - .5) * 10, y: wy, p: rnd(), k: 1,
+              sway: 25 + rnd() * 30, sp: rnd() * TAU, rise: 380 + rnd() * 160, drift: (rnd() - .3) * 50,
+              r0: 6 + rnd() * 5, r1: 30 + rnd() * 30, a: .06 + rnd() * .05, wisp: true});
+const motes = [];
+for (let i = 0; i < 70; i++)
+  motes.push({x: rnd() * W, y: rnd() * H * .85, p: rnd(), k: 1 + Math.floor(rnd() * 2),
+              dx: (rnd() - .5) * 70, dy: -20 - rnd() * 70, r: .9 + rnd() * 2.2, a: .3 + rnd() * .5});
+
+// falling rose petals (screen space). Each wraps off-screen, so the loop is seamless.
+const petals = [];
+for (let i = 0; i < (SC.petals || 0); i++) {
+  const near = i % 7 === 0; // a few large, soft petals close to the camera
+  petals.push({x: rnd() * W, p: rnd(), k: near ? 2 : 1, sway: 20 + rnd() * 40, drift: -60 + rnd() * 50,
+    h: near ? 50 + rnd() * 16 : 20 + rnd() * 14, wr: .62 + rnd() * .2, rot: rnd() * TAU, spin: (rnd() - .5) * 3,
+    flip: 1 + Math.floor(rnd() * 3), fp: rnd(), near, tone: rnd()});
+}
+function drawPetal(m, t) {
+  const u = (t * m.k + m.p) % 1;
+  const y = -80 + u * (H + 160);
+  const x = m.x + m.drift * u + Math.sin(TAU * (u * 2 + m.fp)) * m.sway;
+  const sx = Math.max(.18, Math.abs(Math.cos(TAU * (u * m.flip + m.fp))));
+  const h = m.h, w = h * m.wr;
+  cx.save(); cx.translate(x, y); cx.rotate(m.rot + u * m.spin * TAU); cx.scale(sx, 1);
+  if (m.near) { cx.filter = 'blur(3px)'; cx.globalAlpha = .85; } else { cx.globalAlpha = .95; }
+  const g = cx.createRadialGradient(-w * .2, -h * .3, 1, 0, 0, h);
+  const c1 = m.tone > .5 ? '253,214,205' : '250,204,198', c2 = m.tone > .5 ? '226,140,138' : '214,128,130';
+  g.addColorStop(0, `rgb(${c1})`); g.addColorStop(1, `rgb(${c2})`);
+  cx.fillStyle = g; cx.beginPath();
+  cx.moveTo(0, -h); cx.bezierCurveTo(w, -h * .65, w * .85, h * .6, 0, h);
+  cx.bezierCurveTo(-w * .85, h * .6, -w, -h * .65, 0, -h); cx.fill();
+  // soft vein / highlight
+  cx.globalAlpha *= .35; cx.strokeStyle = 'rgba(255,255,255,.9)'; cx.lineWidth = 1;
+  cx.beginPath(); cx.moveTo(0, -h * .7); cx.quadraticCurveTo(w * .15, 0, 0, h * .8); cx.stroke();
+  cx.restore();
+}
+
+function circDist(a, b) { const d = Math.abs(a - b) % 1; return Math.min(d, 1 - d); }
+
+function draw(t) {
+  // camera: slow breathing push and drift, returns exactly at t=1
+  const s = 1.03 + .045 * Math.sin(Math.PI * t) ** 2;
+  const ox = 7 * Math.sin(TAU * t), oy = -5 * Math.sin(Math.PI * t) ** 2;
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.globalCompositeOperation = 'source-over';
+  cx.fillStyle = '#000'; cx.fillRect(0, 0, W, H);
+  cx.setTransform(s * K, 0, 0, s * K, W / 2 * (1 - s) + ox, H * SC.focusY * (1 - s) + oy);
+  cx.drawImage(img, 0, 0, SC.iw, SC.ih);
+
+  // flame / lantern flicker (integer frequencies so it loops)
+  cx.globalCompositeOperation = 'screen';
+  for (const [x, y, r, w] of lights) {
+    const f = .55 + .18 * Math.sin(TAU * (7 * t + x * .01)) + .12 * Math.sin(TAU * (13 * t + y * .02)) + .08 * Math.sin(TAU * (29 * t + w));
+    const g = cx.createRadialGradient(x, y, 0, x, y, r * 2.4);
+    g.addColorStop(0, `rgba(255,190,110,${.32 * f * w})`); g.addColorStop(.4, `rgba(255,150,70,${.12 * f * w})`); g.addColorStop(1, 'rgba(255,140,60,0)');
+    cx.fillStyle = g; cx.fillRect(x - r * 2.4, y - r * 2.4, r * 4.8, r * 4.8);
+  }
+  // warm flicker spill on the gold collar and label edge
+  if (SC.spill) { const [sx, sy, sr] = SC.spill, f = .5 + .3 * Math.sin(TAU * 7 * t) + .2 * Math.sin(TAU * 13 * t);
+    const g = cx.createRadialGradient(sx, sy, 0, sx, sy, sr);
+    g.addColorStop(0, `rgba(255,170,90,${.07 * f})`); g.addColorStop(1, 'rgba(255,170,90,0)');
+    cx.fillStyle = g; cx.fillRect(sx - sr, sy - sr, sr * 2, sr * 2); }
+
+  // mist and incense wisps
+  for (const m of smoke) {
+    const u = (t * m.k + m.p) % 1;
+    const x = m.x + u * m.drift + Math.sin(u * (m.wisp ? 6 : 3) + m.sp) * m.sway * (m.wisp ? u : 1);
+    const y = m.y - u * m.rise;
+    const r = m.r0 + (m.r1 - m.r0) * u;
+    const a = Math.sin(Math.PI * u) ** 1.5 * m.a;
+    const g = cx.createRadialGradient(x, y, 0, x, y, r);
+    g.addColorStop(0, `rgba(${SMK},${a})`); g.addColorStop(1, `rgba(${SMK},0)`);
+    cx.fillStyle = g; cx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  // light sweep across the gold
+  const su = (t - .18) / .5;
+  if (su > 0 && su < 1) {
+    const e = su * su * (3 - 2 * su);
+    const bx = -300 + e * (SC.iw + 600);
+    // brighten the photo's own pixels inside a soft diagonal band: gold glints, black stays black
+    const cam = cx.getTransform();
+    ox2.setTransform(1, 0, 0, 1, 0, 0); ox2.globalCompositeOperation = 'source-over'; ox2.clearRect(0, 0, W, H);
+    ox2.setTransform(cam); ox2.drawImage(img, 0, 0, SC.iw, SC.ih);
+    ox2.globalCompositeOperation = 'destination-in';
+    ox2.translate(bx, SC.ih / 2); ox2.rotate(.38);
+    const g = ox2.createLinearGradient(-190, 0, 190, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(.5, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    ox2.fillStyle = g; ox2.fillRect(-190, -1800, 380, 3600);
+    cx.save(); cx.setTransform(1, 0, 0, 1, 0, 0);
+    cx.globalCompositeOperation = 'lighter'; cx.globalAlpha = Math.sin(Math.PI * su) * .6;
+    cx.drawImage(off, 0, 0); cx.restore();
+  }
+
+  // sparkles on crystal caps and crown
+  cx.globalCompositeOperation = 'screen';
+  for (const [x, y, c] of caps) {
+    const d = circDist(t, c), I = Math.exp(-(d * d) / (2 * .022 * .022));
+    if (I < .01) continue;
+    const L = 62 * I, rot = t * 1.5;
+    const g = cx.createRadialGradient(x, y, 0, x, y, 30 * I + 2);
+    g.addColorStop(0, `rgba(255,250,235,${.9 * I})`); g.addColorStop(1, 'rgba(255,240,210,0)');
+    cx.fillStyle = g; cx.beginPath(); cx.arc(x, y, 30 * I + 2, 0, TAU); cx.fill();
+    cx.save(); cx.translate(x, y); cx.rotate(rot);
+    for (let j = 0; j < 4; j++) {
+      cx.rotate(Math.PI / 2);
+      const lg = cx.createLinearGradient(0, 0, L * (j % 2 ? .6 : 1), 0);
+      lg.addColorStop(0, `rgba(255,255,245,${I})`); lg.addColorStop(1, 'rgba(255,255,245,0)');
+      cx.fillStyle = lg; cx.beginPath(); cx.moveTo(0, -2); cx.lineTo(L * (j % 2 ? .6 : 1), 0); cx.lineTo(0, 2); cx.fill();
+    }
+    cx.restore();
+  }
+
+  // petals in front of the scene
+  cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalCompositeOperation = 'source-over';
+  for (const m of petals) drawPetal(m, t);
+
+  // dust motes in screen space (slight parallax)
+  cx.setTransform(1, 0, 0, 1, ox * 1.6, 0);
+  for (const m of motes) {
+    const u = (t * m.k + m.p) % 1;
+    const a = Math.sin(Math.PI * u) * m.a * (.75 + .25 * Math.sin(TAU * (u * 3 + m.p)));
+    const x = m.x + m.dx * u, y = m.y + m.dy * u;
+    const g = cx.createRadialGradient(x, y, 0, x, y, m.r * 3);
+    g.addColorStop(0, `rgba(${MOTE},${a})`); g.addColorStop(1, `rgba(${MOTE},0)`);
+    cx.fillStyle = g; cx.fillRect(x - m.r * 3, y - m.r * 3, m.r * 6, m.r * 6);
+  }
+
+  // vignette
+  cx.setTransform(1, 0, 0, 1, 0, 0);
+  cx.globalCompositeOperation = 'source-over';
+  const v = cx.createRadialGradient(W / 2, H * .48, H * .35, W / 2, H * .48, W * .72);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,.45)');
+  cx.fillStyle = v; cx.fillRect(0, 0, W, H);
+}
+
+// preview loop
+let preview = true;
+function tick(ms) { if (preview) { draw((ms / 1000 / LOOP) % 1); requestAnimationFrame(tick); } }
+img.onload = () => { document.getElementById('s').textContent = 'ready'; requestAnimationFrame(tick); };
+
+// Clock in a worker: worker timers keep running at full speed when the page is in the background.
+const clockW = new Worker(URL.createObjectURL(new Blob(['onmessage=e=>setTimeout(()=>postMessage(e.data.id),e.data.ms)'], {type: 'text/javascript'})));
+let wId = 0; const wWait = {};
+clockW.onmessage = e => { const f = wWait[e.data]; delete wWait[e.data]; f && f(); };
+function sleepW(ms) { return new Promise(r => { const id = ++wId; wWait[id] = r; clockW.postMessage({id, ms}); }); }
+// deterministic-ish recording: one frame per 1/FPS s, exact N frames
+async function record(mime, name, bps) {
+  preview = false;
+  const stream = cv.captureStream(0), track = stream.getVideoTracks()[0];
+  const rec = new MediaRecorder(stream, {mimeType: mime, videoBitsPerSecond: bps});
+  const chunks = []; rec.ondataavailable = e => e.data.size && chunks.push(e.data);
+  const done = new Promise(r => rec.onstop = r);
+  draw(0); rec.start();
+  const t0 = performance.now();
+  for (let f = 0; f < N; f++) {
+    draw(f / N); track.requestFrame();
+    const wait = t0 + (f + 1) * 1000 / FPS - performance.now();
+    await sleepW(Math.max(0, wait));
+  }
+  rec.stop(); await done;
+  const blob = new Blob(chunks, {type: mime});
+  const res = await fetch('/save?name=' + name, {method: 'POST', body: blob});
+  preview = true; requestAnimationFrame(tick);
+  return (await res.text()) + ' in ' + ((performance.now() - t0) / 1000).toFixed(2) + 's';
+}
+async function poster() {
+  preview = false; draw(0);
+  const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .9));
+  const res = await fetch('/save?name=' + SCN + '-poster.jpg', {method: 'POST', body: b});
+  preview = true; requestAnimationFrame(tick); return res.text();
+}
+async function still(t, name) {
+  preview = false; draw(t);
+  const b = await new Promise(r => cv.toBlob(r, 'image/jpeg', .85));
+  const res = await fetch('/save?name=' + name, {method: 'POST', body: b});
+  preview = true; requestAnimationFrame(tick); return res.text();
+}
+</script>
+</body></html>

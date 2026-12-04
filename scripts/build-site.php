@@ -201,7 +201,7 @@ $zevaro     = $plink( 'zevaro' );
 $discovery  = $plink( 'discovery-set' );
 $banner_col = $att( 'bin-shafi-collection-banner', 'full' );
 $zev_feat   = $att( 'bin-shafi-zevaro-feature', 'large' );
-$disc_studio = $att( 'bin-shafi-discovery-set-studio', 'large' );
+$disc_studio = $att( 'bin-shafi-discovery-set-satin', 'large' ) ?: $att( 'bin-shafi-discovery-set-studio', 'large' );
 $coll_tile = function ( $slug, $label, $img_name ) use ( $att, $cat_link ) {
 	return '<a class="bs-coll-tile bs-reveal" href="' . esc_url( $cat_link( $slug ) ) . '"><img src="' . esc_url( $att( $img_name, 'large' ) ) . '" alt="' . esc_attr( $label ) . ' fragrances by Bin Shafi Perfumes" loading="lazy"><span class="bs-coll-label"><small>Shop the</small><strong>' . esc_html( $label ) . '</strong><em>Explore &rarr;</em></span></a>';
 };
